@@ -1,0 +1,43 @@
+name: Retrain Model on Dataset Update
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'active_dataset.csv'
+
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Combine datasets
+        run: |
+          python -c "
+import pandas as pd
+df1 = pd.read_csv('datasetdana.csv')
+df2 = pd.read_csv('active_dataset.csv')
+df = pd.concat([df1, df2], ignore_index=True).drop_duplicates(subset=['content'])
+df.to_csv('combined_dataset.csv', index=False)
+"
+
+      - name: Retrain model
+        run: python train_model.py
+
+      - name: Commit updated model
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+          git add sentiment_model.pkl tfidf_vectorizer.pkl metrics.json
+          git commit -m 'Auto-update: model dan metrik baru' || echo 'No changes'
+          git push
